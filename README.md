@@ -8,9 +8,9 @@
 
 ## Overview
 
-This interactive dashboard was developed using **QGIS2Web** to visualize monthly **Land Surface Temperature (LST)** and spatial surface-temperature anomalies across the Birmingham study area. It supports exploration of seasonal and spatial thermal patterns using MODIS daytime land-surface observations.
+This interactive dashboard was developed using **QGIS2Web** to visualize monthly **Land Surface Temperature (LST)** and rural-referenced surface urban heat island (SUHI) patterns across the Birmingham study area. It supports exploration of seasonal and spatial thermal patterns using MODIS daytime land-surface observations.
 
-**Interpretation of published UHI files:** The existing downloadable rasters labelled “UHI” represent a monthly **regional LST anomaly** (pixel LST minus a monthly study-region reference mean), rather than an urban-minus-rural surface heat island contrast. The filenames and dashboard label are retained for continuity.
+**Interpretation of published UHI files:** The downloadable rasters labelled “UHI” represent the monthly temperature difference between each eligible urban pixel and the mean monthly LST of predominantly rural pixels within the study area. This rural-referenced indicator is not an anomaly relative to the overall study-region mean or a single urban-minus-rural mean contrast.
 
 ## Project Attribution
 
@@ -23,7 +23,7 @@ index.html       Main interactive dashboard
 layers/          Spatial layers and web map data
 resources/       Supporting libraries and web resources
 styles/          Stylesheets
-webfonts/         Font resources
+webfonts/        Font resources
 dataset/         Processed and downloadable data products
 documentation/   Technical documentation
 README.md        This file
@@ -36,38 +36,43 @@ Use the [live dashboard](https://bopendata.github.io/birmingham-lst-uhi-dashboar
 ## Dashboard Layers
 
 - Monthly daytime land surface temperature (LST) rasters
-- Monthly regional LST anomaly rasters (labelled UHI in the dashboard and filenames)
+- Monthly rural-referenced surface UHI rasters for predominantly urban pixels
 - Birmingham study-area boundary and supporting basemaps
 
 ## Data Sources
 
-- [MODIS Land Surface Temperature and Emissivity Daily L3 Global 1 km (MOD11A1)](https://search.earthdata.nasa.gov/search?q=MOD11A1) — daytime land surface temperature observations; NASA data via the distributed Earth observation archive.
-- County boundaries for Jefferson and Shelby Counties, Alabama — study-region delineation.
-
-The technical documentation also describes a separate rural-reference workflow using MOD11A1 Collection 6.1, 2025 Annual National Land Cover Database (NLCD) and TIGER/2018/Counties.
+- [MODIS Land Surface Temperature and Emissivity Daily L3 Global 1 km (MOD11A1)](https://search.earthdata.nasa.gov/search?q=MOD11A1), Collection 6.1 — daytime land surface temperature and quality-control observations (LST_Day_1km and QC_Day).
+- 2025 Annual National Land Cover Database (NLCD), 30 m — urban and rural land-cover classification.
+- TIGER/2018/Counties — Jefferson and Shelby County boundaries (GEOIDs 01073 and 01117), Alabama, for study-region delineation.
 
 ## Processed Datasets
 
 | Product | Coverage / units |
 | --- | --- |
 | [Monthly LST rasters](dataset/LST_rasters/2025/) | 12 monthly GeoTIFFs; °C |
-| [Monthly UHI-labelled rasters](dataset/UHI_rasters/2025/) | 12 monthly regional LST anomaly GeoTIFFs; °C temperature difference |
+| [Monthly UHI rasters](dataset/UHI_rasters/2025/) | 12 monthly rural-referenced surface UHI GeoTIFFs; °C temperature difference |
 
-Nominal source resolution is 1 km. The downloaded January and July 2025 LST and UHI pairs were verified as single-band, uncompressed Float32 GeoTIFFs (112 columns × 93 rows) in WGS 84 (EPSG:4326), with approximately 0.00898315° cells and a declared NoData value of approximately −3.402823466 × 10³⁸. These checks apply to the sampled files; inspect corresponding metadata for other months.
+Nominal source resolution is 1 km. The downloaded January, May and July 2025 LST and UHI raster pairs were verified as readable, single-band Float32 GeoTIFFs (112 columns × 93 rows) in WGS 84 (EPSG:4326), with approximately 0.00898315° cells, LZW compression and a declared NoData value of −9999. These checks apply to the six sampled files; inspect corresponding metadata for other months.
 
 ## Methodology Summary
 
-The published workflow calculates monthly averages of valid daily MODIS daytime LST observations and subtracts a study-region monthly reference mean.
+The published workflow selects daily MODIS Collection 6.1 daytime LST observations that pass the documented digital-number and quality-control criteria, converts valid observations to °C and calculates their arithmetic mean for each calendar month. Missing or rejected observations do not enter the monthly mean.
 
-**Published regional LST anomaly:** UHI-labelled value = monthly pixel LST − monthly regional reference mean LST.
+The 2025 Annual NLCD land-cover classes are aggregated to the native MODIS grid using area-overlap-weighted fractions. Pixels with at least 50% developed land are classified as urban; non-urban pixels with more than 50% selected rural land-cover classes are classified as rural. The fixed rural mask is used to calculate an unweighted monthly mean of observed rural LST, requiring at least 20 valid rural pixels. Missing monthly LST pixels are estimated, where possible, with circular neighborhood means of radius 1, 3 and 5 native pixels, in that order, after calculating the rural reference mean.
 
-- Positive values: warmer than the monthly regional reference.
-- Negative values: cooler than the monthly regional reference.
-- Values near zero: similar to the reference.
+**Published rural-referenced surface UHI:** UHI = monthly urban pixel LST − monthly observed rural reference mean LST.
 
-The sampled January and July raster pairs have matching valid-pixel coverage and mean anomaly values near zero, consistent with the regional-reference interpretation.
+- Positive values: warmer than the monthly rural reference.
+- Negative values: cooler than the monthly rural reference.
+- Values near zero: similar to the monthly rural reference.
 
-**Rural-reference workflow:** The technical documentation separately describes a method using quality-screened MODIS Collection 6.1 data, NLCD-derived urban/rural masks, a monthly rural mean reference and gap filling to generate an urban-pixel UHI indicator. Interpret each product using its corresponding reference definition; the existing regional-anomaly files use the definition above.
+Non-urban pixels, unresolved missing values and months failing the minimum rural-pixel requirement are masked in the UHI product. The numerical outputs are exported in EPSG:4326 at nominal 1,000 m scale.
+
+### Computational Verification and Data Quality
+
+The sampled January, May and July 2025 LST/UHI pairs each contained 6,247 valid LST pixels and 1,399 valid UHI pixels. Across overlapping valid cells, the LST minus UHI difference was constant within floating-point precision (5.370, 23.678 and 28.222 °C, respectively), consistent with monthly reference subtraction. These checks assess internal arithmetic and raster consistency, not independent verification of surface-temperature accuracy or the rural mask.
+
+The technical documentation specifies the quality-screening criteria, valid-observation counts, completeness and spatial-estimation diagnostics.
 
 ## Documentation
 
@@ -77,7 +82,7 @@ See the [documentation/](documentation/) folder for detailed source information,
 
 - Daytime satellite LST measures land-surface temperature, not near-surface air temperature or individual heat exposure.
 - Cloud cover, quality screening, unequal clear-sky observations and nominal 1 km spatial resolution may affect monthly comparisons and local temperature patterns.
-- The regional anomaly depends on the reference area and valid-pixel mask. It is not a direct urban-minus-rural contrast and should not be interpreted as one.
+- The rural-referenced surface UHI depends on the study-area boundary, rural classification, land-cover thresholds and available valid rural observations. It is a pixel-level measure of surface thermal contrast, not a measure of personal heat exposure.
 
 For current source information or updated datasets, consult the original data providers.
 
@@ -85,15 +90,13 @@ For current source information or updated datasets, consult the original data pr
 
 The repository provides public access to B-OPEN datasets and dashboard resources. Follow applicable source-specific reuse and attribution conditions and consult the project team regarding redistribution of derived products.
 
-Acknowledge NASA MODIS/MOD11A1 and the relevant data and boundary providers; consult product metadata and source-specific reuse terms. If using the separately documented NLCD-based rural-reference workflow, also cite the appropriate NLCD and TIGER products.
+Acknowledge NASA MODIS/MOD11A1, the relevant NLCD and TIGER data products and the original data and boundary providers; consult product metadata and source-specific reuse terms.
 
 ## Citation and Versioning
 
 When using B-OPEN, cite the associated research manuscript and the specific dataset or software revision used, along with relevant original data providers.
 
 > Jha, S., Devkota, A., Seth, Y., Jabin, A., Unnikrishnan, A., & Usmani, M. (2026). *B-OPEN: Birmingham Open-access Data Repository*. Manuscript under review at AGU GeoHealth (publication status as listed in the repository citation; update when a final citation is available).
-
-**Versioning:** For reproducible use, record the Git commit or release associated with the data and software used, and cite the archived release identifier or DOI when applicable.
 
 ## Contact
 
